@@ -1,0 +1,91 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Ouvir e entender inglês</title><style>
+body{font-family:Roboto,Arial,sans-serif;text-align:center;font-size:20px;max-width:520px;margin:8px auto;padding:0 8px;color:#111;background:#fff}
+.titulo{background:#1d6391;color:#fff;font-weight:bold;text-align:left;padding:10px;margin-bottom:8px}
+#tela{aspect-ratio:16/9;width:100%;background:#000}#tela iframe{width:100%;height:100%}
+button,.botao{border:0;border-radius:6px;font:inherit;font-size:17px;padding:12px 4px;cursor:pointer}
+.linha{display:flex;gap:8px;margin:8px 0}.linha button{flex:1;background:#1d6391;color:#fff}
+.texto{margin:14px 4px;line-height:1.4}.pt{color:#2e7d32}
+#abrir{width:100%;margin-top:10px}
+.resp{display:flex;gap:2px;margin-top:16px}.resp button{flex:1;border-radius:0;color:#fff;font-weight:bold;font-size:14px}
+.botao{display:block;background:#1d6391;color:#fff;margin:20px 0}
+.peq{font-size:14px;color:#666}.peq button{font-size:14px;background:none;color:#1d6391;text-decoration:underline}
+.oculto{display:none!important}
+</style></head><body>
+<div class="titulo">Ouvir e entender inglês</div>
+<div id="inicio" class="oculto">
+  <p>Carregue o arquivo de lições que você recebeu (termina em <b>.json</b>). Só precisa fazer isso uma vez neste aparelho.</p>
+  <label class="botao">Carregar lições<input id="arq" type="file" hidden></label>
+</div>
+<div id="estudo" class="oculto">
+  <div id="cont" class="peq"></div>
+  <div id="tela"><div id="player"></div></div>
+  <div class="linha"><button onclick="tocar(1)">&#9654; Repetir</button><button onclick="tocar(0.75)">&#128034; Devagar</button></div>
+  <div class="linha"><button onclick="ver('en')">Mostrar inglês</button><button onclick="ver('pt')">Mostrar português</button></div>
+  <div id="en" class="texto"></div><div id="pt" class="texto pt"></div>
+  <button id="abrir" onclick="resposta()">Mostrar resposta</button>
+  <div id="resp" class="resp">
+    <button style="background:#d32f2f" onclick="marcar(3)">NOVAMENTE</button><button style="background:#455a64" onclick="marcar(8)">DIFÍCIL</button>
+    <button style="background:#43a047" onclick="marcar(0)">BOM</button><button style="background:#039be5" onclick="marcar(0)">FÁCIL</button>
+  </div>
+  <p class="peq"><button onclick="recomecar()">Recomeçar do início</button></p>
+</div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const el = i => document.getElementById(i);
+const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const gravar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let licoes = ler('licoes'), fila = ler('fila'), player = null, pronto = false, apiOk = false;
+
+function atual() { return licoes.trechos.find(t => t[0] === fila[0]); }
+function tocar(vel) {
+  if (!pronto || !fila.length) return;
+  const [, ini, fim] = atual();
+  player.loadVideoById({videoId: licoes.video, startSeconds: ini, endSeconds: fim});
+  player.setPlaybackRate(vel);
+}
+function ver(i) { el(i).classList.toggle('oculto'); }
+function resposta() {
+  ['en', 'pt', 'resp'].forEach(i => el(i).classList.remove('oculto')); el('abrir').classList.add('oculto');
+}
+function mostrarCartao() {
+  ['en', 'pt', 'resp'].forEach(i => el(i).classList.add('oculto'));
+  el('abrir').classList.toggle('oculto', !fila.length);
+  if (!fila.length) { el('cont').textContent = 'Você terminou todos os trechos.'; return; }
+  el('cont').textContent = 'Restam ' + fila.length;
+  el('en').textContent = atual()[3]; el('pt').textContent = atual()[4];
+}
+// Novamente e Difícil voltam alguns cartões à frente; Bom e Fácil saem da fila
+function marcar(volta) {
+  const c = fila.shift(); if (volta) fila.splice(volta, 0, c);
+  gravar('fila', fila); mostrarCartao(); tocar(1);
+}
+function recomecar() {
+  if (!confirm('Apagar o progresso e começar de novo?')) return;
+  fila = licoes.trechos.map(t => t[0]); gravar('fila', fila); mostrarCartao(); tocar(1);
+}
+function criarPlayer() {
+  if (!apiOk || !licoes || player) return;
+  player = new YT.Player('player', {
+    videoId: licoes.video, playerVars: {playsinline: 1, rel: 0, start: fila.length ? Math.floor(atual()[1]) : 0},
+    events: {onReady: () => { pronto = true; }}
+  });
+}
+function onYouTubeIframeAPIReady() { apiOk = true; criarPlayer(); }
+function iniciar() {
+  el('inicio').classList.toggle('oculto', !!licoes);
+  el('estudo').classList.toggle('oculto', !licoes);
+  if (!licoes) return;
+  if (!fila) fila = licoes.trechos.map(t => t[0]);
+  mostrarCartao(); criarPlayer();
+}
+el('arq').onchange = async e => {
+  try {
+    const d = JSON.parse(await e.target.files[0].text());
+    if (!d.video || !d.trechos.length) throw 0;
+    licoes = d; fila = null; gravar('licoes', d); iniciar(); gravar('fila', fila);
+  } catch { alert('Este não é o arquivo de lições.'); }
+};
+iniciar();
+</script></body></html>
