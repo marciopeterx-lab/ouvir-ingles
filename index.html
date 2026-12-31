@@ -65,11 +65,20 @@ function recomecar() {
   if (!confirm('Apagar o progresso e começar de novo?')) return;
   fila = licoes.trechos.map(t => t[0]); gravar('fila', fila); mostrarCartao(); tocar(1);
 }
+// a legenda do YouTube entregaria a resposta antes da hora
+function semLegenda() { try { player.unloadModule('captions'); player.unloadModule('cc'); } catch {} }
 function criarPlayer() {
   if (!apiOk || !licoes || player) return;
   player = new YT.Player('player', {
-    videoId: licoes.video, playerVars: {playsinline: 1, rel: 0, start: fila.length ? Math.floor(atual()[1]) : 0},
-    events: {onReady: () => { pronto = true; }}
+    videoId: licoes.video,
+    playerVars: {playsinline: 1, rel: 0, controls: 0, fs: 0, disablekb: 1, iv_load_policy: 3,
+                 start: fila.length ? Math.floor(atual()[1]) : 0},
+    events: {
+      onReady: () => { pronto = true; semLegenda(); },
+      onApiChange: semLegenda,
+      // depois que o vídeo tocou uma vez, toques nele não abrem mais menus do YouTube
+      onStateChange: e => { if (e.data === YT.PlayerState.PLAYING) { semLegenda(); player.getIframe().style.pointerEvents = 'none'; } }
+    }
   });
 }
 function onYouTubeIframeAPIReady() { apiOk = true; criarPlayer(); }
